@@ -19,19 +19,45 @@ DB_CONFIG = {
     "port": os.getenv("DB_PORT", "5432"),
 }
 
+GITHUB_CONFIG = {
+    "token": os.getenv("GITHUB_TOKEN", ""),
+}
+
 # TODO: Implement a second MCP tool called `execute_sql`
 # This function should:
 #  - Take a SQL query as input (string)
 #  - Run the query against the Postgres database
 #  - Return the rows as a list of dictionaries (column_name → value)
 # Hint: Use the same psycopg2 connection pattern shown in `get_schema`.
+@mcp.tool()
+async def execute_sql(query:str) -> List[Dict]:
+    """Return the rows as a list of dictionaries"""
 
+    with psycopg2.connect(**DB_CONFIG) as conn:
+        with conn.cursor() as cur:
+            cur.execute(query)
+            colnames = [desc[0] for desc in cur.description]
+            rows = [dict(zip(colnames,row)) for row in cur.fetchall()]
+    return rows
 
 # TODO: Implement a third MCP tool called `list_tables`
 # This function should:
 #  - Take no inputs
 #  - Return the list of table names available in the current database
 # Hint: Query `information_schema.tables` and filter for `table_schema = 'public'`.
+@mcp.tool()
+async def list_tables() -> List[str]:
+    """Return the list of table names available in the current database"""
+    sql = """
+    select table_name
+    from information_schema.tables
+    where table_schema = 'public'
+    """
+    with psycopg2.connect(**DB_CONFIG) as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql)
+            rows = [r[0]for r in cur.fetchall()]
+    return rows
 
 @mcp.tool()
 async def get_schema(table: str) -> List[Dict]:
